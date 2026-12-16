@@ -1,113 +1,283 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>mapa</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+  <link rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      margin: 0; padding: 18px; background: #fff; color: #111;
-      font: 16px/1.45 Arial, sans-serif;
+      margin: 0;
+      padding: 18px;
+      background: white;
+      color: #111;
+      font-family: Arial, sans-serif;
     }
-    main { width: 100%; max-width: 760px; margin: 0 auto; }
-    h1 { margin: 0 0 14px; font-size: 30px; font-weight: 600; }
+
+    main {
+      max-width: 760px;
+      margin: auto;
+    }
+
+    h1 {
+      font-size: 30px;
+      font-weight: 600;
+      margin: 0 0 15px;
+    }
+
     #map {
-      width: 100%; height: min(68vh, 520px); min-height: 280px;
-      background: #eee; border: 1px solid #ddd; border-radius: 8px;
+      width: 100%;
+      height: min(68vh, 520px);
+      min-height: 280px;
+      background: #eee;
+      border: 1px solid #ddd;
+      border-radius: 8px;
     }
-    #address { margin: 14px 0 4px; font-weight: 600; }
-    #status, #details { margin: 5px 0; color: #555; font-size: 14px; }
-    a { color: #2457a6; }
+
+    #address {
+      margin-top: 15px;
+      font-weight: 600;
+    }
+
+    #status, #method, #details {
+      font-size: 14px;
+      color: #555;
+      line-height: 1.5;
+    }
+
+    #method {
+      margin-top: 10px;
+    }
   </style>
 </head>
+
 <body>
+
 <main>
   <h1>mapa</h1>
-  <div id="map" role="application" aria-label="Mapa de OpenStreetMap"></div>
-  <p id="address">Dirección aproximada: buscando ubicación...</p>
-  <p id="status">Solicitando ubicación del dispositivo…</p>
+
+  <div id="map"></div>
+
+  <p id="address">Ubicación: buscando...</p>
+  <p id="method"></p>
+  <p id="status">Intentando obtener ubicación GPS...</p>
   <p id="details"></p>
 </main>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
 (() => {
-  const addressEl = document.getElementById("address");
-  const statusEl = document.getElementById("status");
-  const detailsEl = document.getElementById("details");
 
-  const map = L.map("map").setView([-27.0, -60.0], 5);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-  }).addTo(map);
+  const address = document.getElementById("address");
+  const method = document.getElementById("method");
+  const status = document.getElementById("status");
+  const details = document.getElementById("details");
 
-  let marker = null;
+  const map = L.map("map").setView([-27, -60], 5);
 
-  function showLocation(lat, lon, accuracy, source) {
-    if (marker) map.removeLayer(marker);
-    marker = L.circleMarker([lat, lon], {
-      radius: 9, color: "#b00020", weight: 2,
-      fillColor: "#e32636", fillOpacity: 1
-    }).addTo(map);
-    marker.bindPopup("Ubicación aproximada").openPopup();
-    const zoom = accuracy && accuracy < 1000 ? 16 : accuracy && accuracy < 10000 ? 13 : 10;
-    map.setView([lat, lon], zoom);
-    detailsEl.textContent =
-      "Origen: " + source + (accuracy ? " · Precisión estimada: " + Math.round(accuracy) + " m" : "");
-    reverseGeocode(lat, lon);
+  L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+      maxZoom: 19,
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }
+  ).addTo(map);
+
+  let locationLayer = null;
+
+  // UBICACIÓN GPS
+
+  function gpsLocation(position) {
+
+    const lat = position.coords.latitude;
+    const lon = position.coords.longitude;
+    const accuracy = position.coords.accuracy;
+
+    if (locationLayer) {
+      map.removeLayer(locationLayer);
+    }
+
+    locationLayer = L.layerGroup().addTo(map);
+
+    L.circleMarker([lat, lon], {
+      radius: 8,
+      color: "#b00020",
+      weight: 2,
+      fillColor: "#e32636",
+      fillOpacity: 1
+    })
+    .bindPopup("Ubicación del dispositivo")
+    .addTo(locationLayer);
+
+    L.circle([lat, lon], {
+      radius: accuracy,
+      color: "#e32636",
+      weight: 1,
+      fillColor: "#e32636",
+      fillOpacity: 0.12
+    }).addTo(locationLayer);
+
+    map.setView([lat, lon], 16);
+
+    method.textContent =
+      "Ubicación obtenida mediante GPS del dispositivo.";
+
+    status.textContent =
+      "Ubicación GPS obtenida correctamente.";
+
+    details.textContent =
+      "Precisión estimada: " + Math.round(accuracy) + " metros.";
+
+    reverseAddress(lat, lon);
   }
 
-  async function reverseGeocode(lat, lon) {
+  // DIRECCIÓN GPS
+
+  async function reverseAddress(lat, lon) {
+
     try {
-      const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" +
-        encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon);
-      const response = await fetch(url, { headers: { "Accept": "application/json" } });
-      if (!response.ok) throw new Error("No se pudo consultar la dirección");
+
+      const url =
+        "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" +
+        encodeURIComponent(lat) +
+        "&lon=" +
+        encodeURIComponent(lon);
+
+      const response = await fetch(url);
+
+      if (!response.ok) throw new Error();
+
       const data = await response.json();
-      addressEl.textContent = "Dirección aproximada: " +
-        (data.name || data.display_name || "No disponible");
+
+      address.textContent =
+        "Dirección aproximada: " +
+        (data.display_name || "No disponible");
+
     } catch (_) {
-      addressEl.textContent = "Dirección aproximada: no disponible";
+
+      address.textContent =
+        "Dirección aproximada: no disponible";
+
     }
   }
 
-  async function locateByIP() {
-    statusEl.textContent = "GPS no disponible; intentando ubicación aproximada por IP…";
+  // UBICACIÓN POR IP
+
+  async function ipLocation() {
+
+    status.textContent =
+      "GPS no disponible. Buscando ubicación mediante IP...";
+
     try {
+
       const response = await fetch("https://ipwho.is/");
-      if (!response.ok) throw new Error("IP lookup failed");
+
+      if (!response.ok) throw new Error();
+
       const data = await response.json();
-      if (!data.success || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude))
-        throw new Error("IP lookup failed");
-      showLocation(data.latitude, data.longitude, null, "IP (baja precisión)");
-      statusEl.textContent = "Ubicación aproximada obtenida mediante IP. Puede estar lejos de tu posición real.";
+
+      if (
+        !data.success ||
+        !Number.isFinite(data.latitude) ||
+        !Number.isFinite(data.longitude)
+      ) {
+        throw new Error();
+      }
+
+      const lat = data.latitude;
+      const lon = data.longitude;
+
+      if (locationLayer) {
+        map.removeLayer(locationLayer);
+      }
+
+      locationLayer = L.layerGroup().addTo(map);
+
+      // Área aproximada de la IP.
+      // Radio visual orientativo, NO precisión real.
+
+      const area = L.circle([lat, lon], {
+        radius: 25000,
+        color: "#d00000",
+        weight: 2,
+        fillColor: "#e32636",
+        fillOpacity: 0.25
+      }).addTo(locationLayer);
+
+      area.bindPopup(
+        "Área aproximada de ubicación por IP"
+      );
+
+      map.fitBounds(area.getBounds(), {
+        padding: [20, 20]
+      });
+
+      const city = data.city || "Ciudad desconocida";
+      const region = data.region || "Región desconocida";
+      const country = data.country || "País desconocido";
+
+      address.textContent =
+        "Ubicación aproximada: " +
+        city + ", " + region + ", " + country;
+
+      method.textContent =
+        "Ubicación estimada mediante IP.";
+
+      status.textContent =
+        "No se pudo obtener el GPS. Se está mostrando una estimación por IP.";
+
+      details.textContent =
+        "El círculo rojo representa un área orientativa donde podría encontrarse el dispositivo. No indica una ubicación exacta ni un radio de precisión garantizado.";
+
     } catch (_) {
-      statusEl.textContent = "No se pudo obtener la ubicación. Revisá el permiso de ubicación y la conexión.";
-      addressEl.textContent = "Dirección aproximada: no disponible";
+
+      address.textContent =
+        "Ubicación: no disponible";
+
+      method.textContent = "";
+
+      status.textContent =
+        "No se pudo obtener la ubicación mediante GPS ni IP.";
+
+      details.textContent =
+        "Comprueba tu conexión a Internet y los permisos del navegador.";
+
     }
   }
 
-  if (!("geolocation" in navigator)) {
-    locateByIP();
-    return;
+  // INICIO: GPS PRIMERO, IP COMO ALTERNATIVA.
+
+  if ("geolocation" in navigator) {
+
+    navigator.geolocation.getCurrentPosition(
+      gpsLocation,
+      ipLocation,
+      {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 0
+      }
+    );
+
+  } else {
+
+    ipLocation();
+
   }
 
-  navigator.geolocation.getCurrentPosition(
-    position => {
-      const { latitude, longitude, accuracy } = position.coords;
-      showLocation(latitude, longitude, accuracy, "GPS / ubicación del dispositivo");
-      statusEl.textContent = "Ubicación obtenida al abrir la página.";
-    },
-    () => locateByIP(),
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-  );
 })();
 </script>
+
 </body>
 </html>
