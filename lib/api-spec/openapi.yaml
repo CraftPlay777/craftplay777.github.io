@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: mapa
+    description: Consent-based location diagnostics
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /mapa/diagnostic:
+    post:
+      operationId: submitMapaDiagnostic
+      tags: [mapa]
+      summary: Submit one consented location diagnostic
+      description: Resolves a one-time GPS or approximate IP location and emails a diagnostic report when email delivery is configured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MapaDiagnosticInput"
+      responses:
+        "200":
+          description: Location was resolved; email delivery status is explicit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapaDiagnosticResult"
+        "400":
+          description: Invalid request or consent was not accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Email frequency limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Location provider could not resolve an IP location
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    MapaDiagnosticInput:
+      type: object
+      required:
+        - consentAccepted
+        - method
+        - latitude
+        - longitude
+        - accuracyMeters
+      properties:
+        consentAccepted:
+          type: boolean
+          const: true
+        method:
+          type: string
+          enum: [gps, ip]
+        latitude:
+          type: [number, "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+        accuracyMeters:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1000000
+    MapaDiagnosticResult:
+      type: object
+      required:
+        - method
+        - latitude
+        - longitude
+        - accuracyMeters
+        - address
+        - city
+        - region
+        - country
+        - publicIp
+        - precisionWarning
+        - emailStatus
+      properties:
+        method:
+          type: string
+          enum: [gps, ip]
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        accuracyMeters:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1000000
+        address:
+          type: [string, "null"]
+        city:
+          type: [string, "null"]
+        region:
+          type: [string, "null"]
+        country:
+          type: [string, "null"]
+        publicIp:
+          type: [string, "null"]
+        precisionWarning:
+          type: string
+        emailStatus:
+          type: string
+          enum: [sent, not_configured, failed]
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+

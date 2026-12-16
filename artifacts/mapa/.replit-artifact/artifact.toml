@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Mapa"
+description = "A privacy-first location diagnostic map. Visitors choose whether to share a one-time GPS location or an approximate IP location, with clear consent and optional owner email reporting."
+version = "1.0.0"
+id = "artifacts/mapa"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22147
+
+[services.development]
+run = "pnpm --filter @workspace/mapa run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/mapa", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/mapa/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22147"
+BASE_PATH = "/"
