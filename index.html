@@ -3,60 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Página informativa con mapa y registro sujeto a consentimiento.">
-  <title>Bienvenido</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="referrer" content="no-referrer">
+  <title>mapa</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 18px; background: #fff; color: #111;
+      font: 16px/1.45 Arial, sans-serif;
+    }
+    main { width: 100%; max-width: 760px; margin: 0 auto; }
+    h1 { margin: 0 0 14px; font-size: 30px; font-weight: 600; }
+    #map {
+      width: 100%; height: min(68vh, 520px); min-height: 280px;
+      background: #eee; border: 1px solid #ddd; border-radius: 8px;
+    }
+    #address { margin: 14px 0 4px; font-weight: 600; }
+    #status, #details { margin: 5px 0; color: #555; font-size: 14px; }
+    a { color: #2457a6; }
+  </style>
 </head>
 <body>
-  <main class="page">
-    <header class="hero">
-      <p class="eyebrow">BIENVENIDO</p>
-      <h1>Un título para tu página</h1>
-      <p class="intro">Aquí puedes colocar el texto de presentación que quieras mostrar a tus visitantes.</p>
-    </header>
+<main>
+  <h1>mapa</h1>
+  <div id="map" role="application" aria-label="Mapa de OpenStreetMap"></div>
+  <p id="address">Dirección aproximada: buscando ubicación...</p>
+  <p id="status">Solicitando ubicación del dispositivo…</p>
+  <p id="details"></p>
+</main>
 
-    <section class="map-section" aria-labelledby="map-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">MAPA</p>
-          <h2 id="map-title">Ubicación aproximada</h2>
-        </div>
-        <span id="map-status" class="status">Esperando autorización</span>
-      </div>
-      <div id="map" role="region" aria-label="Mapa de OpenStreetMap"></div>
-      <p class="map-note">El marcador solo aparecerá si autorizas el acceso a tu ubicación. Mapa © OpenStreetMap contributors.</p>
-    </section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+(() => {
+  const addressEl = document.getElementById("address");
+  const statusEl = document.getElementById("status");
+  const detailsEl = document.getElementById("details");
 
-    <footer>
-      <p>La ubicación mostrada depende de la precisión que proporcione el dispositivo y el navegador.</p>
-    </footer>
-  </main>
+  const map = L.map("map").setView([-27.0, -60.0], 5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
 
-  <div id="consent-overlay" class="overlay" role="dialog" aria-modal="true"
-       aria-labelledby="consent-title" aria-describedby="consent-description">
-    <section class="consent-card">
-      <div class="consent-mark" aria-hidden="true">i</div>
-      <p class="eyebrow">AVISO DE PRIVACIDAD</p>
-      <h2 id="consent-title">Antes de continuar</h2>
-      <div class="consent-copy" id="consent-description">
-        <p>Si pulsas <strong>«Aceptar y continuar»</strong>, autorizas que esta página:</p>
-        <ul>
-          <li>Consulte tu dirección IP pública mediante un servicio externo.</li>
-          <li>Solicite al navegador permiso para acceder a tu ubicación GPS.</li>
-          <li>Envíe por correo electrónico la fecha y hora, tu IP pública y, si autorizas la ubicación, las coordenadas y una dirección aproximada.</li>
-        </ul>
-        <p>El correo se enviará al responsable indicado en la política de privacidad. Si deniegas el permiso de ubicación, no se obtendrán coordenadas; la IP podrá registrarse igualmente porque forma parte de este consentimiento.</p>
-        <p class="privacy-small">No pulses aceptar si no estás de acuerdo con este tratamiento. La ubicación precisa puede revelar información sensible sobre tus movimientos.</p>
-      </div>
-      <button id="accept-button" class="accept-button" type="button">Aceptar y continuar</button>
-      <p id="consent-error" class="error" role="alert" hidden></p>
-    </section>
-  </div>
+  let marker = null;
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="script.js"></script>
+  function showLocation(lat, lon, accuracy, source) {
+    if (marker) map.removeLayer(marker);
+    marker = L.circleMarker([lat, lon], {
+      radius: 9, color: "#b00020", weight: 2,
+      fillColor: "#e32636", fillOpacity: 1
+    }).addTo(map);
+    marker.bindPopup("Ubicación aproximada").openPopup();
+    const zoom = accuracy && accuracy < 1000 ? 16 : accuracy && accuracy < 10000 ? 13 : 10;
+    map.setView([lat, lon], zoom);
+    detailsEl.textContent =
+      "Origen: " + source + (accuracy ? " · Precisión estimada: " + Math.round(accuracy) + " m" : "");
+    reverseGeocode(lat, lon);
+  }
+
+  async function reverseGeocode(lat, lon) {
+    try {
+      const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" +
+        encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lon);
+      const response = await fetch(url, { headers: { "Accept": "application/json" } });
+      if (!response.ok) throw new Error("No se pudo consultar la dirección");
+      const data = await response.json();
+      addressEl.textContent = "Dirección aproximada: " +
+        (data.name || data.display_name || "No disponible");
+    } catch (_) {
+      addressEl.textContent = "Dirección aproximada: no disponible";
+    }
+  }
+
+  async function locateByIP() {
+    statusEl.textContent = "GPS no disponible; intentando ubicación aproximada por IP…";
+    try {
+      const response = await fetch("https://ipwho.is/");
+      if (!response.ok) throw new Error("IP lookup failed");
+      const data = await response.json();
+      if (!data.success || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude))
+        throw new Error("IP lookup failed");
+      showLocation(data.latitude, data.longitude, null, "IP (baja precisión)");
+      statusEl.textContent = "Ubicación aproximada obtenida mediante IP. Puede estar lejos de tu posición real.";
+    } catch (_) {
+      statusEl.textContent = "No se pudo obtener la ubicación. Revisá el permiso de ubicación y la conexión.";
+      addressEl.textContent = "Dirección aproximada: no disponible";
+    }
+  }
+
+  if (!("geolocation" in navigator)) {
+    locateByIP();
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      const { latitude, longitude, accuracy } = position.coords;
+      showLocation(latitude, longitude, accuracy, "GPS / ubicación del dispositivo");
+      statusEl.textContent = "Ubicación obtenida al abrir la página.";
+    },
+    () => locateByIP(),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+})();
+</script>
 </body>
 </html>
