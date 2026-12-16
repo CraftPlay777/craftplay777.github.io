@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Página informativa con mapa y registro sujeto a consentimiento.">
+  <title>Bienvenido</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">BIENVENIDO</p>
+      <h1>Un título para tu página</h1>
+      <p class="intro">Aquí puedes colocar el texto de presentación que quieras mostrar a tus visitantes.</p>
+    </header>
+
+    <section class="map-section" aria-labelledby="map-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">MAPA</p>
+          <h2 id="map-title">Ubicación aproximada</h2>
+        </div>
+        <span id="map-status" class="status">Esperando autorización</span>
+      </div>
+      <div id="map" role="region" aria-label="Mapa de OpenStreetMap"></div>
+      <p class="map-note">El marcador solo aparecerá si autorizas el acceso a tu ubicación. Mapa © OpenStreetMap contributors.</p>
+    </section>
+
+    <footer>
+      <p>La ubicación mostrada depende de la precisión que proporcione el dispositivo y el navegador.</p>
+    </footer>
+  </main>
+
+  <div id="consent-overlay" class="overlay" role="dialog" aria-modal="true"
+       aria-labelledby="consent-title" aria-describedby="consent-description">
+    <section class="consent-card">
+      <div class="consent-mark" aria-hidden="true">i</div>
+      <p class="eyebrow">AVISO DE PRIVACIDAD</p>
+      <h2 id="consent-title">Antes de continuar</h2>
+      <div class="consent-copy" id="consent-description">
+        <p>Si pulsas <strong>«Aceptar y continuar»</strong>, autorizas que esta página:</p>
+        <ul>
+          <li>Consulte tu dirección IP pública mediante un servicio externo.</li>
+          <li>Solicite al navegador permiso para acceder a tu ubicación GPS.</li>
+          <li>Envíe por correo electrónico la fecha y hora, tu IP pública y, si autorizas la ubicación, las coordenadas y una dirección aproximada.</li>
+        </ul>
+        <p>El correo se enviará al responsable indicado en la política de privacidad. Si deniegas el permiso de ubicación, no se obtendrán coordenadas; la IP podrá registrarse igualmente porque forma parte de este consentimiento.</p>
+        <p class="privacy-small">No pulses aceptar si no estás de acuerdo con este tratamiento. La ubicación precisa puede revelar información sensible sobre tus movimientos.</p>
+      </div>
+      <button id="accept-button" class="accept-button" type="button">Aceptar y continuar</button>
+      <p id="consent-error" class="error" role="alert" hidden></p>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="script.js"></script>
+</body>
+</html>
