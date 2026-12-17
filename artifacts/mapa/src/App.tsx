@@ -6,6 +6,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Check, CircleHelp, Crosshair, LockKeyhole, Mail, MapPin, ShieldCheck } from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { diagnosticApiConfig } from '@/lib/api-config';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -27,6 +28,8 @@ type DiagnosticResult = {
 };
 
 const queryClient = new QueryClient();
+const diagnosticConnectionError =
+  'No se pudo conectar con el servidor de diagnósticos. No se reintentará automáticamente.';
 const redPin = L.divIcon({
   className: 'mapa-pin-icon',
   html: '<span class="mapa-pin-core"></span>',
@@ -176,11 +179,13 @@ function DetailPanel({
   pending,
   rejected,
   error,
+  errorMessage,
 }: {
   result: DiagnosticResult | null;
   pending: boolean;
   rejected: boolean;
   error: boolean;
+  errorMessage: string | null;
 }) {
   return (
     <section className="panel detail-panel" aria-live="polite" data-testid="panel-location-details">
@@ -241,11 +246,14 @@ function DetailPanel({
             {rejected
               ? 'Has rechazado el permiso. No se solicitó tu ubicación ni se envió información.'
               : error
-                ? 'La solicitud no se completó. No se ha realizado ningún reintento automático.'
+                ? errorMessage ||
+                  'La solicitud no se completó. No se ha realizado ningún reintento automático.'
                 : 'Acepta el aviso para obtener una ubicación puntual y ver el resultado aquí.'}
           </p>
           {rejected && <div className="notice" role="status" data-testid="notice-consent-rejected">Permiso rechazado. No se accedió al GPS ni se envió una solicitud.</div>}
-          {error && <div className="notice" role="alert" data-testid="notice-diagnostic-error">Ocurrió un error durante el diagnóstico. No se reintentará automáticamente.</div>}
+          {error && <div className="notice" role="alert" data-testid="notice-diagnostic-error">
+            {errorMessage || 'Ocurrió un error durante el diagnóstico. No se reintentará automáticamente.'}
+          </div>}
         </div>
       )}
       {!result && !pending && (
@@ -262,14 +270,19 @@ function Home() {
   const diagnostic = useSubmitMapaDiagnostic();
   const fallbackStarted = useRef(false);
   const consentStarted = useRef(false);
+  const diagnosticSubmitted = useRef(false);
   const [consent, setConsent] = useState<'waiting' | 'accepted' | 'rejected'>('waiting');
   const [result, setResult] = useState<DiagnosticResult | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
   const [requestError, setRequestError] = useState(false);
+  const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(
+    null,
+  );
 
   const submitIpFallback = () => {
-    if (fallbackStarted.current) return;
+    if (fallbackStarted.current || diagnosticSubmitted.current) return;
     fallbackStarted.current = true;
+    diagnosticSubmitted.current = true;
     setIsRequesting(true);
     diagnostic.mutate(
       { data: { consentAccepted: true, method: 'ip', latitude: null, longitude: null, accuracyMeters: null } },
@@ -280,6 +293,7 @@ function Home() {
         },
         onError: () => {
           setRequestError(true);
+          setRequestErrorMessage(diagnosticConnectionError);
           setIsRequesting(false);
         },
       },
@@ -290,6 +304,11 @@ function Home() {
     if (consentStarted.current) return;
     consentStarted.current = true;
     setConsent('accepted');
+    if (!diagnosticApiConfig.ready) {
+      setRequestError(true);
+      setRequestErrorMessage(diagnosticApiConfig.message);
+      return;
+    }
     setIsRequesting(true);
     if (!navigator.geolocation) {
       submitIpFallback();
@@ -298,6 +317,8 @@ function Home() {
     try {
       navigator.geolocation.getCurrentPosition(
         (position) => {
+          if (diagnosticSubmitted.current) return;
+          diagnosticSubmitted.current = true;
           diagnostic.mutate(
             {
               data: {
@@ -315,6 +336,7 @@ function Home() {
               },
               onError: () => {
                 setRequestError(true);
+                setRequestErrorMessage(diagnosticConnectionError);
                 setIsRequesting(false);
               },
             },
@@ -348,7 +370,13 @@ function Home() {
             <p data-testid="text-page-description">Una mirada puntual a tu ubicación. Sin cuenta, sin historial y siempre con tu permiso.</p>
           </div>
           <div className="workspace">
-            <DetailPanel result={result} pending={isRequesting} rejected={consent === 'rejected'} error={error} />
+            <DetailPanel
+              result={result}
+              pending={isRequesting}
+              rejected={consent === 'rejected'}
+              error={error}
+              errorMessage={requestErrorMessage}
+            />
             <section className="panel map-panel" aria-label="Mapa de ubicación" data-testid="panel-map">
               {consent === 'accepted' ? (
                 <>
