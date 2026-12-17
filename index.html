@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>mapa</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#fff;color:#111;font:16px/1.45 Arial,sans-serif}
+main{max-width:760px;margin:0 auto}h1{margin:0 0 14px;font-size:30px;font-weight:600}
+#map{width:100%;height:min(68vh,520px);min-height:280px;background:#eee;border:1px solid #ddd;border-radius:8px}
+#address{margin:14px 0 5px;font-weight:600}#method,#status,#details,#result{margin:6px 0;color:#555;font-size:14px}
+.consent-overlay{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:18px;background:rgba(0,0,0,.58)}
+.consent-box{width:100%;max-width:390px;padding:20px;background:#fff;color:#111;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.consent-box h2{margin:0 0 12px;font-size:20px}.consent-box p{margin:0 0 14px;font-size:14px;line-height:1.5}
+.consent-actions{display:flex;gap:10px;border-top:1px solid #ddd;padding-top:14px}
+.consent-actions button{flex:1;min-height:42px;border:1px solid #bbb;border-radius:6px;background:#fff;color:#111;font-size:15px}
+.consent-actions button.accept{background:#111;color:#fff;border-color:#111}
+</style>
+</head>
+<body>
+<main id="page">
+<h1>mapa</h1>
+<div id="map" role="application" aria-label="Mapa de OpenStreetMap"></div>
+<p id="address">Ubicación: esperando autorización...</p>
+<p id="method"></p><p id="status">No se recopilará información hasta que elijas una opción.</p>
+<p id="details"></p><p id="result"></p>
+</main>
+<div id="consent-host"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
+<script>
+(() => {
+"use strict";
+// Pega aquí la URL /exec de tu implementación de Google Apps Script.
+const EMAIL_ENDPOINT = "PEGA_AQUI_LA_URL_DE_GOOGLE_APPS_SCRIPT";
+const $ = id => document.getElementById(id);
+const map = L.map("map").setView([-27,-60],5);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+let layer=null, reportStarted=false;
+
+function dateTime(){
+const d=new Date(),p=n=>String(n).padStart(2,"0");
+return {time:`${p(d.getSeconds())}/${p(d.getMinutes())}/${p(d.getHours())}`,
+date:`${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`};
+}
+async function getIpInfo(){
+const r=await fetch("https://ipwho.is/",{cache:"no-store"});
+if(!r.ok)throw Error("IP lookup failed");
+const x=await r.json();
+if(!x.success||!Number.isFinite(x.latitude)||!Number.isFinite(x.longitude))throw Error("Invalid IP location");
+return x;
+}
+async function reverseAddress(lat,lon){
+const u="https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lon);
+const r=await fetch(u,{headers:{"Accept":"application/json"}});
+if(!r.ok)throw Error("Reverse geocoding failed");
+const x=await r.json();return x.display_name||"Dirección no disponible";
+}
+function showGps(lat,lon,accuracy){
+if(layer)map.removeLayer(layer);layer=L.layerGroup().addTo(map);
+L.circleMarker([lat,lon],{radius:8,color:"#b00020",weight:2,fillColor:"#e32636",fillOpacity:1})
+.bindPopup("Ubicación del dispositivo (GPS)").addTo(layer);
+L.circle([lat,lon],{radius:accuracy,color:"#e32636",weight:1,fillColor:"#e32636",fillOpacity:.12}).addTo(layer);
+map.setView([lat,lon],16);
+}
+function showIpArea(lat,lon){
+if(layer)map.removeLayer(layer);layer=L.layerGroup().addTo(map);
+const area=L.circle([lat,lon],{radius:25000,color:"#c00020",weight:2,fillColor:"#e32636",fillOpacity:.23})
+.bindPopup("Área orientativa estimada mediante IP").addTo(layer);
+map.fitBounds(area.getBounds(),{padding:[20,20]});
+}
+async function sendReport(payload){
+if(!EMAIL_ENDPOINT.startsWith("https://script.google.com/macros/s/")||!EMAIL_ENDPOINT.endsWith("/exec")){
+$("result").textContent="Ubicación obtenida, pero falta configurar la URL de Google Apps Script para enviar el correo.";return;
+}
+try{
+const body=new URLSearchParams();body.set("payload",JSON.stringify(payload));
+await fetch(EMAIL_ENDPOINT,{method:"POST",mode:"no-cors",body});
+$("result").textContent="Solicitud de envío realizada. La entrega depende de Google Apps Script y sus cuotas.";
+}catch(_){$("result").textContent="No se pudo enviar el diagnóstico. La ubicación se muestra igualmente.";}
+}
+async function startDiagnostics(){
+if(reportStarted)return;reportStarted=true;$("status").textContent="Obteniendo datos de ubicación...";
+const stamp=dateTime();let ipInfo=null;try{ipInfo=await getIpInfo();}catch(_){}
+const ip=ipInfo&&ipInfo.ip?ipInfo.ip:"No disponible";
+const ipLocation=ipInfo?[ipInfo.city,ipInfo.region,ipInfo.country].filter(Boolean).join(", "):"Ubicación IP no disponible";
+const payload={accepted:true,time:stamp.time,date:stamp.date,ip,ipLocation,
+ipAreaNote:"Estimación del proveedor IP; no es ubicación exacta.",gpsAddress:"No disponible",method:"IP"};
+async function useIp(){
+if(!ipInfo){
+$("address").textContent="Ubicación: no disponible";$("method").textContent="";
+$("status").textContent="No se pudo obtener ubicación por GPS ni IP.";
+$("details").textContent="Comprueba tu conexión a Internet.";payload.method="No disponible";
+await sendReport(payload);return;
+}
+showIpArea(ipInfo.latitude,ipInfo.longitude);
+$("address").textContent="Área aproximada por IP: "+ipLocation;
+$("method").textContent="Ubicación estimada mediante IP (no GPS).";
+$("status").textContent="No se obtuvo GPS. El área roja es orientativa y no indica posición exacta.";
+$("details").textContent="La IP puede señalar una ciudad cercana u otra localidad. El círculo de 25 km es ilustrativo, no una precisión garantizada.";
+payload.method="IP";await sendReport(payload);
+}
+if(!navigator.geolocation){await useIp();return;}
+navigator.geolocation.getCurrentPosition(async pos=>{
+const lat=pos.coords.latitude,lon=pos.coords.longitude,accuracy=pos.coords.accuracy;
+showGps(lat,lon,accuracy);$("method").textContent="Ubicación obtenida mediante GPS/servicio de ubicación del dispositivo.";
+$("status").textContent="Ubicación del dispositivo obtenida.";
+$("details").textContent="Precisión estimada por el dispositivo: "+Math.round(accuracy)+" metros.";
+try{payload.gpsAddress=await reverseAddress(lat,lon);$("address").textContent="Dirección GPS: "+payload.gpsAddress;}
+catch(_){$("address").textContent="Dirección GPS: no disponible";}
+payload.method="GPS";payload.gpsCoordinates=`${lat}, ${lon}`;payload.gpsAccuracyMeters=Math.round(accuracy);
+await sendReport(payload);
+},async()=>{await useIp();},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+}
+async function loadConsent(){
+try{
+const r=await fetch("adv.html",{cache:"no-store"});if(!r.ok)throw Error("adv.html unavailable");
+$("consent-host").innerHTML=await r.text();
+$("accept").addEventListener("click",()=>{$("consent-host").innerHTML="";$("status").textContent="Autorización aceptada. Iniciando diagnóstico...";startDiagnostics();});
+$("reject").addEventListener("click",()=>{$("consent-host").innerHTML="";$("page").innerHTML="<h1>mapa</h1><p>No aceptaste el diagnóstico. No se recopiló ni envió tu ubicación.</p>";});
+}catch(_){$("status").textContent="No se pudo cargar el aviso. No se recopilará información.";}
+}
+loadConsent();
+})();
+</script>
+</body>
+</html>
