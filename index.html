@@ -86,14 +86,63 @@ function dateTime(){
   };
 }
 
-async function getIpInfo(){
-  const r = await fetch("https://ipwho.is/",{cache:"no-store"});
-  if(!r.ok) throw Error("No se pudo consultar la IP");
-  const x = await r.json();
-  if(!x.success || !Number.isFinite(x.latitude) || !Number.isFinite(x.longitude)){
-    throw Error("Ubicación IP no disponible");
+async function fetchIpProvider(url, normalize){
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(),8000);
+  try{
+    const response = await fetch(url,{
+      cache:"no-store",
+      headers:{"Accept":"application/json"},
+      signal:controller.signal
+    });
+    if(!response.ok) throw Error("Proveedor IP no disponible");
+    const raw = await response.json();
+    const data = normalize(raw);
+    if(!data.ip || !Number.isFinite(data.latitude) || !Number.isFinite(data.longitude)){
+      throw Error("Respuesta incompleta");
+    }
+    return data;
+  }finally{
+    clearTimeout(timeout);
   }
-  return x;
+}
+
+async function getIpInfo(){
+  const providers = [
+    {
+      name:"GeoJS",
+      url:"https://get.geojs.io/v1/ip/geo.json",
+      normalize:x=>({
+        ip:x.ip,
+        city:x.city,
+        region:x.region,
+        country:x.country,
+        latitude:Number(x.latitude),
+        longitude:Number(x.longitude)
+      })
+    },
+    {
+      name:"ipapi.co",
+      url:"https://ipapi.co/json/",
+      normalize:x=>({
+        ip:x.ip,
+        city:x.city,
+        region:x.region,
+        country:x.country_name,
+        latitude:Number(x.latitude),
+        longitude:Number(x.longitude)
+      })
+    }
+  ];
+
+  for(const provider of providers){
+    try{
+      const data = await fetchIpProvider(provider.url,provider.normalize);
+      data.provider = provider.name;
+      return data;
+    }catch(_){}
+  }
+  throw Error("Ningún proveedor IP respondió");
 }
 
 function getGps(){
@@ -183,7 +232,8 @@ async function startDiagnostics(){
     ubicacionIP: ipInfo
       ? [ipInfo.city,ipInfo.region,ipInfo.country].filter(Boolean).join(", ")
       : "No disponible",
-    notaIP: "La ubicación por IP es aproximada, no exacta."
+    notaIP: "La ubicación por IP es aproximada, no exacta.",
+    proveedorIP: ipInfo?.provider || "No disponible"
   };
 
   if(gpsPosition){
