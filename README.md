@@ -1,13 +1,9 @@
-# :v
+# mapa
 
-[Web real :v](craftplay777.github.io)
+Mapa sencillo basado en OpenStreetMap.
 
-## Mapa: Pages y API
+La página utiliza Leaflet para mostrar el mapa y permite mostrar la ubicación
+del dispositivo o una estimación aproximada basada en la IP, después de que
+el visitante acepte el aviso de consentimiento.
 
-La interfaz React se construye desde `artifacts/mapa` y GitHub Actions publica
-su salida estática en GitHub Pages. La API Express vive en Replit y usa Resend
-solo cuando su configuración está completa.
-
-Consulta [la guía de despliegue](docs/deployment.md) para configurar la variable
-`VITE_MAPA_API_BASE_URL` y los secretos de Replit sin añadir credenciales al
-frontend ni al repositorio.
+Los informes se envían mediante Formspree.

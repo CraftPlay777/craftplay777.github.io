@@ -1,12 +1,45 @@
-<div class="consent-overlay" role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-description">
-<section class="consent-box">
-<h2 id="consent-title">Advertencia</h2>
-<p id="consent-description">Este sitio puede recopilar la ubicación GPS del dispositivo o, si no está disponible, una estimación basada en la dirección IP. También consultará la dirección IP pública, la ciudad/región aproximada y la fecha y hora de la visita.</p>
-<p><strong>Finalidad:</strong> enviar un informe de diagnóstico beta al propietario del sitio, a <strong>iamXuser@proton.me</strong>, mediante Google Apps Script y Gmail. El informe puede incluir la dirección GPS obtenida, la estimación por IP y la IP pública.</p>
-<p>No se iniciará ninguna consulta de ubicación ni se enviará información antes de que aceptes. Si rechazas, no se recopilarán ni enviarán estos datos y no podrás continuar a la página del mapa.</p>
-<div class="consent-actions">
-<button id="reject" type="button">Rechazar</button>
-<button id="accept" class="accept" type="button">Aceptar</button>
-</div>
-</section>
+<div class="consent-overlay" role="dialog" aria-modal="true"
+     aria-labelledby="consent-title" aria-describedby="consent-description">
+  <section class="consent-box">
+    <h2 id="consent-title">Advertencia</h2>
+
+    <p id="consent-description">
+      Si aceptas, se consultará tu IP pública y se solicitará la ubicación
+      del dispositivo. Si esta última no está disponible, se utilizará
+      una estimación de ubicación basada en IP.
+    </p>
+
+    <p>
+      <strong>Datos:</strong> IP pública, ciudad y región aproximadas,
+      coordenadas GPS y dirección si están disponibles, precisión estimada,
+      fecha y hora.
+    </p>
+
+    <p>
+      <strong>Finalidad:</strong> enviar un informe de diagnóstico al
+      propietario del sitio mediante Formspree.
+    </p>
+
+    <p>
+      La consulta de IP se realiza mediante ipwho.is y la búsqueda de
+      dirección mediante OpenStreetMap Nominatim. La ubicación por IP
+      no es exacta.
+    </p>
+
+    <p>
+      No se consultará la IP mediante el servicio de diagnóstico, no se
+      solicitará el GPS ni se enviará el informe antes de aceptar.
+      Si rechazas, no se iniciará el diagnóstico.
+    </p>
+
+    <p>
+      Como en cualquier sitio web, el servidor de alojamiento puede recibir
+      datos técnicos de la conexión, incluida la IP, al cargar la página.
+    </p>
+
+    <div class="consent-actions">
+      <button id="reject" type="button">Rechazar</button>
+      <button id="accept" class="accept" type="button">Aceptar</button>
+    </div>
+  </section>
 </div>
